@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
     "tortoise-orm[asyncpg]==0.20.0",
     "aerich==0.7.2",
-    "pydantic==2.9.2",
+    "pydantic[email]==2.9.2",
     "pydantic-settings==2.5.2",
     "bcrypt==4.2.0",
     "click==8.1.7",
@@ -24,7 +24,7 @@ booking = "src.main:cli"
 [tool.aerich]
 tortoise_orm = "src.database.TORTOISE_ORM"
 location = "./migrations"
-src_folder = "./src"
+src_folder = "./."
 
 [tool.black]
 line-length = 80

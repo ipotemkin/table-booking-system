@@ -40,7 +40,7 @@ ENV/
 *.sqlite
 
 # Migrations
-migrations/
+# migrations/
 
 # OS
 .DS_Store

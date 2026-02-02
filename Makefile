@@ -43,6 +43,24 @@ psql: ## Connect to PostgreSQL database
 	docker compose -f $(COMPOSE_FILE) exec $(SERVICE_NAME) \
 		psql -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-postgres}
 
+create-db: ## Create database if it doesn't exist
+	@echo "Creating database..."
+	@while IFS= read -r line || [ -n "$$line" ]; do \
+		case "$$line" in \
+			\#*|'') continue;; \
+			*=*) export "$$line";; \
+		esac; \
+	done < .env 2>/dev/null || true; \
+	DB_NAME=$${POSTGRES_DB:-zerocoder-booking}; \
+	docker compose -f $(COMPOSE_FILE) exec -T $(SERVICE_NAME) \
+		psql -U $${POSTGRES_USER:-postgres} -d postgres -tc \
+		"SELECT 1 FROM pg_database WHERE datname = '$$DB_NAME'" | grep -q 1 || \
+	(docker compose -f $(COMPOSE_FILE) exec -T $(SERVICE_NAME) \
+		psql -U $${POSTGRES_USER:-postgres} -d postgres -c \
+		"CREATE DATABASE \"$$DB_NAME\";" && \
+	echo "Database $$DB_NAME created successfully!") || \
+	echo "Database $$DB_NAME already exists or creation failed."
+
 status: ## Show PostgreSQL container status
 	@docker compose -f $(COMPOSE_FILE) ps
 
