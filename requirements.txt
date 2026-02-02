@@ -6,3 +6,4 @@ bcrypt==4.2.0
 click==8.1.7
 asyncpg>=0.30.0,<0.31
 python-dotenv==1.0.1
+pytz==2024.1

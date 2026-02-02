@@ -1,7 +1,6 @@
 """Booking management CLI commands."""
 
 import asyncio
-from datetime import datetime
 from uuid import UUID
 
 import click
@@ -9,6 +8,7 @@ import click
 from src.database import close_db, init_db
 from src.schemas.booking import BookingCreate, BookingUpdate
 from src.services.booking import booking_service
+from src.utils.datetime import parse_datetime
 
 
 @click.group()
@@ -21,35 +21,72 @@ def booking_group() -> None:
 @click.option("--user-id", required=True, help="User ID")
 @click.option("--table-id", required=True, help="Table ID")
 @click.option(
-    "--booking-date", required=True, help="Booking date (YYYY-MM-DD HH:MM)"
+    "--booking-date",
+    required=True,
+    help="Booking start date (YYYY-MM-DD HH:MM)",
 )
+@click.option(
+    "--duration-hours",
+    type=float,
+    help="Booking duration in hours (default: 2)",
+)
+@click.option("--booking-end-date", help="Booking end date (YYYY-MM-DD HH:MM)")
 @click.option(
     "--guests-count", required=True, type=int, help="Number of guests"
 )
 def create(
-    user_id: str, table_id: str, booking_date: str, guests_count: int
+    user_id: str,
+    table_id: str,
+    booking_date: str,
+    duration_hours: float | None,
+    booking_end_date: str | None,
+    guests_count: int,
 ) -> None:
     """Create a new booking."""
-    asyncio.run(_create_booking(user_id, table_id, booking_date, guests_count))
+    asyncio.run(
+        _create_booking(
+            user_id,
+            table_id,
+            booking_date,
+            duration_hours,
+            booking_end_date,
+            guests_count,
+        )
+    )
 
 
 async def _create_booking(
-    user_id: str, table_id: str, booking_date: str, guests_count: int
+    user_id: str,
+    table_id: str,
+    booking_date: str,
+    duration_hours: float | None,
+    booking_end_date: str | None,
+    guests_count: int,
 ) -> None:
     """Create booking."""
     try:
         await init_db()
-        booking_dt = datetime.strptime(booking_date, "%Y-%m-%d %H:%M")
+        booking_dt = parse_datetime(booking_date)
+        end_dt = None
+        if booking_end_date:
+            end_dt = parse_datetime(booking_end_date)
+
         booking_data = BookingCreate(
             table_id=UUID(table_id),
             booking_date=booking_dt,
+            duration_hours=duration_hours,
+            booking_end_date=end_dt,
             guests_count=guests_count,
         )
         booking = await booking_service.create_booking(
             UUID(user_id), booking_data
         )
         click.echo(f"Booking {booking.id} created successfully!")
-        click.echo(f"Table: {booking.table_id}, Date: {booking.booking_date}")
+        click.echo(
+            f"Table: {booking.table_id}, "
+            f"From: {booking.booking_date}, "
+            f"To: {booking.booking_end_date}"
+        )
     except ValueError as e:
         click.echo(f"Error: {e}", err=True)
     except Exception as e:
@@ -78,7 +115,9 @@ async def _list_bookings(user_id: str) -> None:
         for booking in bookings:
             click.echo(
                 f"  ID: {booking.id}, Table: {booking.table_id}, "
-                f"Date: {booking.booking_date}, Guests: {booking.guests_count}"
+                f"From: {booking.booking_date}, "
+                f"To: {booking.booking_end_date}, "
+                f"Guests: {booking.guests_count}"
             )
     except Exception as e:
         click.echo(f"Error listing bookings: {e}", err=True)
@@ -89,34 +128,59 @@ async def _list_bookings(user_id: str) -> None:
 @booking_group.command()
 @click.option("--id", required=True, help="Booking ID")
 @click.option("--table-id", help="New table ID")
-@click.option("--booking-date", help="New booking date (YYYY-MM-DD HH:MM)")
+@click.option(
+    "--booking-date", help="New booking start date (YYYY-MM-DD HH:MM)"
+)
+@click.option(
+    "--duration-hours", type=float, help="New booking duration in hours"
+)
+@click.option(
+    "--booking-end-date", help="New booking end date (YYYY-MM-DD HH:MM)"
+)
 @click.option("--guests-count", type=int, help="New number of guests")
 def update(
     id: str,
     table_id: str | None,
     booking_date: str | None,
+    duration_hours: float | None,
+    booking_end_date: str | None,
     guests_count: int | None,
 ) -> None:
     """Update a booking."""
-    asyncio.run(_update_booking(id, table_id, booking_date, guests_count))
+    asyncio.run(
+        _update_booking(
+            id,
+            table_id,
+            booking_date,
+            duration_hours,
+            booking_end_date,
+            guests_count,
+        )
+    )
 
 
 async def _update_booking(
     booking_id: str,
     table_id: str | None,
     booking_date: str | None,
+    duration_hours: float | None,
+    booking_end_date: str | None,
     guests_count: int | None,
 ) -> None:
     """Update booking."""
+    from datetime import datetime
+
     try:
         await init_db()
-        update_data: dict[str, UUID | datetime | int] = {}
+        update_data: dict[str, UUID | datetime | int | float] = {}
         if table_id:
             update_data["table_id"] = UUID(table_id)
         if booking_date:
-            update_data["booking_date"] = datetime.strptime(
-                booking_date, "%Y-%m-%d %H:%M"
-            )
+            update_data["booking_date"] = parse_datetime(booking_date)
+        if duration_hours is not None:
+            update_data["duration_hours"] = duration_hours
+        if booking_end_date:
+            update_data["booking_end_date"] = parse_datetime(booking_end_date)
         if guests_count is not None:
             update_data["guests_count"] = guests_count
 

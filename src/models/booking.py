@@ -16,6 +16,7 @@ class Booking(BaseModel):
     user: Any = fields.ForeignKeyField("models.User", related_name="bookings")
     table: Any = fields.ForeignKeyField("models.Table", related_name="bookings")
     booking_date = fields.DatetimeField()
+    booking_end_date = fields.DatetimeField()
     guests_count = fields.IntField()
 
     class Meta:

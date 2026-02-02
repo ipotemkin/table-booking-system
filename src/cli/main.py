@@ -6,6 +6,7 @@ import click
 
 from src.cli.auth import auth_group
 from src.cli.booking import booking_group
+from src.cli.chat import chat
 from src.cli.table import table_group
 from src.database import close_db, init_db
 
@@ -36,3 +37,4 @@ async def _init_db() -> None:
 cli.add_command(auth_group)
 cli.add_command(table_group)
 cli.add_command(booking_group)
+cli.add_command(chat)
