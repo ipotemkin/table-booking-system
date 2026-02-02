@@ -37,28 +37,65 @@ venv\Scripts\activate  # Windows
 pip install -r requirements.txt
 ```
 
-3. Настройте базу данных в `.env` файле (см. `.env.example`):
+3. Настройте базу данных в `.env` файле:
 ```
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=postgres
-DB_NAME=zerocoder-booking
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=zerocoder-booking
 TIMEZONE=Europe/Moscow
+
+# pgAdmin настройки (опционально)
+PGADMIN_EMAIL=admin@admin.com
+PGADMIN_PASSWORD=admin
+PGADMIN_PORT=5050
 ```
 
-4. Запустите PostgreSQL через Docker:
+4. Запустите PostgreSQL и pgAdmin через Docker:
 ```bash
 make up
 ```
 
-5. Инициализируйте миграции Aerich:
+5. Создайте базу данных (если еще не создана):
+```bash
+make create-db
+```
+
+6. **pgAdmin доступен по адресу**: http://localhost:5050
+   - Email: `admin@admin.com` (или значение из `PGADMIN_EMAIL`)
+   - Password: `admin` (или значение из `PGADMIN_PASSWORD`)
+   
+   База данных `zerocoder-booking` автоматически предустановлена в pgAdmin.
+   После входа в веб-интерфейс сервер `zerocoder-booking` будет уже добавлен
+   в список серверов в левой панели. При первом подключении к серверу pgAdmin
+   может попросить ввести пароль (используйте значение из `POSTGRES_PASSWORD`).
+   
+   **Важно**: Если сервер не появился сразу после входа, обновите страницу (F5)
+   или перезапустите контейнер pgAdmin:
+   ```bash
+   docker compose restart pgadmin
+   ```
+   
+   Если подключение все еще не появилось, проверьте логи:
+   ```bash
+   docker compose logs pgadmin | grep -i "server configuration"
+   ```
+   
+   Или добавьте подключение вручную:
+   - Host: `postgres` (имя сервиса в docker-compose)
+   - Port: `5432`
+   - Database: `zerocoder-booking` (или значение из `POSTGRES_DB`)
+   - Username: `postgres` (или значение из `POSTGRES_USER`)
+   - Password: `postgres` (или значение из `POSTGRES_PASSWORD`)
+
+7. Инициализируйте миграции Aerich (если еще не сделано):
 ```bash
 aerich init -t src.database.TORTOISE_ORM
 aerich init-db
 ```
 
-6. Примените миграции:
+8. Примените миграции:
 ```bash
 aerich upgrade
 ```
@@ -87,6 +124,11 @@ python -m src.main table create --number 1 --capacity 4
 python -m src.main table list
 ```
 
+Проверить доступные столики:
+```bash
+python -m src.main table available --start-date "2026-02-06 19:00" --duration-hours 2
+```
+
 Обновить столик:
 ```bash
 python -m src.main table update --id <table-id> --capacity 6
@@ -99,9 +141,19 @@ python -m src.main table delete --id <table-id>
 
 ### Управление бронированиями
 
-Создать бронирование:
+Создать бронирование (по умолчанию на 2 часа):
 ```bash
 python -m src.main booking create --user-id <user-id> --table-id <table-id> --booking-date "2024-12-25 19:00" --guests-count 2
+```
+
+Создать бронирование с указанием длительности:
+```bash
+python -m src.main booking create --user-id <user-id> --table-id <table-id> --booking-date "2024-12-25 19:00" --duration-hours 3 --guests-count 2
+```
+
+Создать бронирование с указанием времени окончания:
+```bash
+python -m src.main booking create --user-id <user-id> --table-id <table-id> --booking-date "2024-12-25 19:00" --booking-end-date "2024-12-25 22:00" --guests-count 2
 ```
 
 Список бронирований пользователя:
@@ -118,6 +170,15 @@ python -m src.main booking update --id <booking-id> --guests-count 3
 ```bash
 python -m src.main booking delete --id <booking-id>
 ```
+
+### Интерактивный режим (Chat)
+
+Запустить интерактивный режим с меню:
+```bash
+python -m src.main chat
+```
+
+В интерактивном режиме доступны все операции через удобное меню. Выход: `Ctrl-C` или команда `exit`.
 
 ## Структура базы данных
 
@@ -140,7 +201,8 @@ python -m src.main booking delete --id <booking-id>
 - `id` (UUID)
 - `user_id` (UUID, FK -> users)
 - `table_id` (UUID, FK -> tables)
-- `booking_date` (datetime)
+- `booking_date` (datetime) - время начала бронирования
+- `booking_end_date` (datetime) - время окончания бронирования
 - `guests_count` (integer)
 - `created_at` (datetime)
 - `updated_at` (datetime)
@@ -152,4 +214,33 @@ python -m src.main booking delete --id <booking-id>
 - Асинхронные операции с базой данных
 - Цикломатическая сложность функций не превышает 5
 - Поддержка тайм-зоны Europe/Moscow
-- Проверка конфликтов бронирований
+- Проверка конфликтов бронирований (пересечение временных интервалов)
+- Поддержка длительности бронирования (по умолчанию 2 часа)
+- Интерактивный режим с меню (chat)
+- Проверка доступности столиков по времени
+- pgAdmin для управления базой данных через веб-интерфейс
+
+## Управление Docker контейнерами
+
+```bash
+# Запустить контейнеры
+make up
+
+# Остановить контейнеры
+make down
+
+# Перезапустить контейнеры
+make restart
+
+# Просмотр логов
+make logs
+
+# Подключение к PostgreSQL через psql
+make psql
+
+# Создать базу данных
+make create-db
+
+# Статус контейнеров
+make status
+```

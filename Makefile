@@ -15,20 +15,21 @@ endif
 
 ##@ PostgreSQL Management
 
-up: ## Start PostgreSQL container
-	@echo "Starting PostgreSQL..."
+up: ## Start PostgreSQL and pgAdmin containers
+	@echo "Starting PostgreSQL and pgAdmin..."
 	docker compose -f $(COMPOSE_FILE) up -d
-	@echo "PostgreSQL is starting..."
+	@echo "PostgreSQL and pgAdmin are starting..."
+	@echo "pgAdmin will be available at http://localhost:5050"
 
-down: ## Stop PostgreSQL container
-	@echo "Stopping PostgreSQL..."
+down: ## Stop PostgreSQL and pgAdmin containers
+	@echo "Stopping PostgreSQL and pgAdmin..."
 	docker compose -f $(COMPOSE_FILE) down
-	@echo "PostgreSQL stopped."
+	@echo "Containers stopped."
 
-restart: ## Restart PostgreSQL container
-	@echo "Restarting PostgreSQL..."
+restart: ## Restart PostgreSQL and pgAdmin containers
+	@echo "Restarting PostgreSQL and pgAdmin..."
 	docker compose -f $(COMPOSE_FILE) restart
-	@echo "PostgreSQL restarted."
+	@echo "Containers restarted."
 
 logs: ## Show PostgreSQL logs
 	docker compose -f $(COMPOSE_FILE) logs -f $(SERVICE_NAME)
@@ -67,10 +68,10 @@ status: ## Show PostgreSQL container status
 ps: ## Show PostgreSQL container status (alias for status)
 	@docker compose -f $(COMPOSE_FILE) ps
 
-clean: ## Stop and remove PostgreSQL container and volumes
-	@echo "Stopping and removing PostgreSQL..."
+clean: ## Stop and remove containers and volumes
+	@echo "Stopping and removing containers..."
 	docker compose -f $(COMPOSE_FILE) down -v
-	@echo "PostgreSQL container and volumes removed."
+	@echo "Containers and volumes removed."
 
 help: ## Display this help message
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \

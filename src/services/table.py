@@ -1,7 +1,9 @@
 """Table service."""
 
+from datetime import datetime
 from uuid import UUID
 
+from src.crud.booking import booking_crud
 from src.crud.table import table_crud
 from src.schemas.table import TableCreate, TableResponse, TableUpdate
 
@@ -40,6 +42,23 @@ class TableService:
     async def delete_table(self, table_id: UUID) -> bool:
         """Delete table."""
         return await table_crud.remove(id=table_id)
+
+    async def get_available_tables(
+        self, start_date: datetime, end_date: datetime
+    ) -> list[TableResponse]:
+        """Get tables available for booking in the given time range."""
+        all_tables = await self.list_tables()
+        available_tables = []
+
+        for table in all_tables:
+            # Check if table has conflicting bookings
+            conflicting = await booking_crud.get_conflicting_bookings(
+                table.id, start_date, end_date
+            )
+            if not conflicting:
+                available_tables.append(table)
+
+        return available_tables
 
 
 table_service = TableService()

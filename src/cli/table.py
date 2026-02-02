@@ -8,6 +8,7 @@ import click
 from src.database import close_db, init_db
 from src.schemas.table import TableCreate, TableUpdate
 from src.services.table import table_service
+from src.utils.datetime import parse_datetime
 
 
 @click.group()
@@ -99,6 +100,29 @@ def delete(id: str) -> None:
     asyncio.run(_delete_table(id))
 
 
+@table_group.command()
+@click.option(
+    "--start-date",
+    required=True,
+    help="Start date (YYYY-MM-DD HH:MM)",
+)
+@click.option(
+    "--end-date",
+    help="End date (YYYY-MM-DD HH:MM). "
+    "If not provided, defaults to start + 2 hours",
+)
+@click.option(
+    "--duration-hours",
+    type=float,
+    help="Duration in hours (used if end-date not provided, default: 2)",
+)
+def available(
+    start_date: str, end_date: str | None, duration_hours: float | None
+) -> None:
+    """Check available tables for a time period."""
+    asyncio.run(_check_available_tables(start_date, end_date, duration_hours))
+
+
 async def _delete_table(table_id: str) -> None:
     """Delete table."""
     try:
@@ -110,5 +134,52 @@ async def _delete_table(table_id: str) -> None:
             click.echo("Table not found.", err=True)
     except Exception as e:
         click.echo(f"Error deleting table: {e}", err=True)
+    finally:
+        await close_db()
+
+
+async def _check_available_tables(
+    start_date_str: str,
+    end_date_str: str | None,
+    duration_hours: float | None,
+) -> None:
+    """Check available tables."""
+    from datetime import timedelta
+
+    try:
+        await init_db()
+        start_date = parse_datetime(start_date_str)
+
+        if end_date_str:
+            end_date = parse_datetime(end_date_str)
+        elif duration_hours:
+            end_date = start_date + timedelta(hours=duration_hours)
+        else:
+            # Default to 2 hours
+            end_date = start_date + timedelta(hours=2)
+
+        available_tables = await table_service.get_available_tables(
+            start_date, end_date
+        )
+
+        if not available_tables:
+            start_str = start_date.strftime("%Y-%m-%d %H:%M")
+            end_str = end_date.strftime("%Y-%m-%d %H:%M")
+            click.echo(f"No available tables from {start_str} to {end_str}.")
+            return
+
+        click.echo(
+            f"Available tables from {start_date.strftime('%Y-%m-%d %H:%M')} "
+            f"to {end_date.strftime('%Y-%m-%d %H:%M')}:"
+        )
+        for table in available_tables:
+            click.echo(
+                f"  Table {table.number} (ID: {table.id}, "
+                f"Capacity: {table.capacity})"
+            )
+    except ValueError as e:
+        click.echo(f"Error: {e}", err=True)
+    except Exception as e:
+        click.echo(f"Error checking available tables: {e}", err=True)
     finally:
         await close_db()

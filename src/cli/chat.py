@@ -63,6 +63,7 @@ class ChatMode:
         click.echo("2. List tables")
         click.echo("3. Update table")
         click.echo("4. Delete table")
+        click.echo("5. Check available tables")
         click.echo("0. Back to main menu")
         click.echo("-" * 50)
 
@@ -161,6 +162,8 @@ class ChatMode:
                     await self._update_table()
                 elif choice == 4:
                     await self._delete_table()
+                elif choice == 5:
+                    await self._check_available_tables()
                 else:
                     click.echo("Invalid option. Please try again.")
             except (KeyboardInterrupt, EOFError):
@@ -243,6 +246,67 @@ class ChatMode:
                 click.echo("\n✓ Table deleted successfully!")
             else:
                 click.echo("\n✗ Table not found.", err=True)
+        except Exception as e:
+            click.echo(f"\n✗ Error: {e}", err=True)
+        finally:
+            await close_db()
+
+    async def _check_available_tables(self) -> None:
+        """Check available tables for a time period."""
+        from datetime import timedelta
+
+        try:
+            await init_db()
+            start_date_str = click.prompt(
+                "Start date (YYYY-MM-DD HH:MM)", type=str
+            )
+            start_date = parse_datetime(start_date_str)
+
+            duration_choice = click.prompt(
+                "Specify end time? (1=duration hours, 2=end time, "
+                "Enter=default 2 hours)",
+                type=str,
+                default="",
+            )
+
+            if duration_choice == "1":
+                duration_hours = click.prompt(
+                    "Duration in hours", type=float, default=2.0
+                )
+                end_date = start_date + timedelta(hours=duration_hours)
+            elif duration_choice == "2":
+                end_date_str = click.prompt(
+                    "End date (YYYY-MM-DD HH:MM)", type=str
+                )
+                end_date = parse_datetime(end_date_str)
+            else:
+                # Default to 2 hours
+                end_date = start_date + timedelta(hours=2)
+
+            available_tables = await table_service.get_available_tables(
+                start_date, end_date
+            )
+
+            if not available_tables:
+                click.echo(
+                    f"\n✗ No available tables from "
+                    f"{start_date.strftime('%Y-%m-%d %H:%M')} "
+                    f"to {end_date.strftime('%Y-%m-%d %H:%M')}."
+                )
+                return
+
+            click.echo(
+                f"\n✓ Available tables from "
+                f"{start_date.strftime('%Y-%m-%d %H:%M')} "
+                f"to {end_date.strftime('%Y-%m-%d %H:%M')}:"
+            )
+            for table in available_tables:
+                click.echo(
+                    f"  Table {table.number} (ID: {table.id}, "
+                    f"Capacity: {table.capacity})"
+                )
+        except ValueError as e:
+            click.echo(f"\n✗ Error: {e}", err=True)
         except Exception as e:
             click.echo(f"\n✗ Error: {e}", err=True)
         finally:
